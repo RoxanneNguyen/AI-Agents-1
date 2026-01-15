@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     
     # LLM Configuration
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
-    model_name: str = os.getenv("MODEL_NAME", "gpt-4")
+    model_name: str = os.getenv("OPENAI_MODEL", "gpt-5.2-2025-12-11")
     max_tokens: int = 4096
     temperature: float = 0.7
     
@@ -38,11 +38,12 @@ class Settings(BaseSettings):
     max_artifact_size_mb: int = 10
     
     # CORS Configuration
-    cors_origins: list = ["http://localhost:5173", "http://localhost:3000"]
+    cors_origins: list = ["http://localhost:5173", "http://localhost:3000", "http://localhost:5174"]
     
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
+        extra = "ignore"  # Ignore extra fields in .env file
 
 
 settings = Settings()

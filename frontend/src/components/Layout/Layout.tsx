@@ -11,8 +11,9 @@ const useStyles = createStyles(({ css }) => ({
   layout: css`
     display: flex;
     flex-direction: column;
-    background: #0d1a2d;
-    min-height: 100vh;
+    background: #000000;
+    height: 100vh;
+    overflow: hidden;
   `,
   container: css`
     display: flex;

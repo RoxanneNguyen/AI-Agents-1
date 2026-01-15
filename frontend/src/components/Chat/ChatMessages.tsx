@@ -32,13 +32,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   onArtifactClick,
 }) => {
   const { styles } = useStyles();
-  const containerRef = useRef<HTMLDivElement>(null);
+  /* Auto-scroll to bottom */
+  const bottomRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll to bottom on new messages
   useEffect(() => {
-    if (containerRef.current) {
-      containerRef.current.scrollTop = containerRef.current.scrollHeight;
-    }
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
   if (messages.length === 0) {
@@ -46,7 +44,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   }
 
   return (
-    <div className={styles.container} ref={containerRef}>
+    <div className={styles.container}>
       <div className={styles.messagesWrapper}>
         {messages.map((message) => (
           <ChatMessage
@@ -55,6 +53,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             onArtifactClick={onArtifactClick}
           />
         ))}
+        <div ref={bottomRef} style={{ float: "left", clear: "both" }} />
       </div>
     </div>
   );

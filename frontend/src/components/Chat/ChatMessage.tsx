@@ -141,7 +141,7 @@ interface ChatMessageProps {
   onArtifactClick?: (artifactId: string) => void;
 }
 
-export const ChatMessage: React.FC<ChatMessageProps> = ({
+export const ChatMessage = React.memo<ChatMessageProps>(({
   message,
   onArtifactClick,
 }) => {
@@ -169,12 +169,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
           {!isUser && <Tag color="blue">AI Agent</Tag>}
         </div>
 
-        {message.isLoading ? (
-          <div className={styles.loading}>
-            <Spin indicator={<LoadingOutlined spin />} />
-            <span>Thinking...</span>
-          </div>
-        ) : (
+        {/* Always show content if available, or loading spinner if empty and loading */}
+        {message.content || message.steps?.length ? (
           <>
             <div className={styles.text}>
               <ReactMarkdown
@@ -204,8 +200,19 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             </div>
 
             {/* Execution Steps */}
-            {message.steps && message.steps.length > 0 && (
-              <ExecutionSteps steps={message.steps} />
+            {(message.steps && message.steps.length > 0) && (
+              <ExecutionSteps 
+                steps={message.steps} 
+                isLoading={message.isLoading}
+              />
+            )}
+
+            {/* Loading Indicator at bottom if still streaming */}
+            {message.isLoading && (
+              <div className={styles.loading} style={{ marginTop: 8 }}>
+                <Spin indicator={<LoadingOutlined spin />} />
+                <span style={{ fontSize: 12 }}>Thinking...</span>
+              </div>
             )}
 
             {/* Artifacts */}
@@ -221,8 +228,13 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
               </div>
             )}
           </>
+        ) : (
+          <div className={styles.loading}>
+             <Spin indicator={<LoadingOutlined spin />} />
+             <span>Thinking...</span>
+          </div>
         )}
       </div>
     </div>
   );
-};
+});

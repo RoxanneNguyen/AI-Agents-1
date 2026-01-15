@@ -114,6 +114,7 @@ export interface ChatStore {
   setSessionId: (id: string) => void;
   addMessage: (message: Message) => void;
   updateMessage: (id: string, updates: Partial<Message>) => void;
+  appendToken: (id: string, token: string) => void;
   setLoading: (loading: boolean) => void;
   addArtifact: (artifact: Artifact) => void;
   setSelectedArtifact: (artifact: Artifact | null) => void;

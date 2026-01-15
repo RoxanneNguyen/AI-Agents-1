@@ -176,7 +176,8 @@ Guidelines:
         self,
         user_message: str,
         session_id: Optional[str] = None,
-        context: Optional[Dict[str, Any]] = None
+        context: Optional[Dict[str, Any]] = None,
+        history: Optional[List[Dict[str, Any]]] = None
     ) -> AgentResponse:
         """
         Execute the agent with the given user message.
@@ -194,7 +195,7 @@ Guidelines:
         
         try:
             # Run the agent
-            response = await self._run_react_loop(user_message, context)
+            response = await self._run_react_loop(user_message, context, history)
             
             end_time = time.time()
             duration_ms = int((end_time - start_time) * 1000)
@@ -232,7 +233,8 @@ Guidelines:
     async def _run_react_loop(
         self,
         user_message: str,
-        context: Optional[Dict[str, Any]] = None
+        context: Optional[Dict[str, Any]] = None,
+        history: Optional[List[Dict[str, Any]]] = None
     ) -> str:
         """Run the ReAct loop"""
         
@@ -243,7 +245,8 @@ Guidelines:
         ))
         
         # Run the Agno agent
-        response = self.agent.run(user_message)
+        # Assuming Agno agent supports 'history' or 'messages' in run method
+        response = self.agent.run(user_message, history=history)
         
         # Process the response and extract artifacts
         final_message = self._process_response(response.content)
@@ -284,7 +287,8 @@ Guidelines:
         self,
         user_message: str,
         session_id: Optional[str] = None,
-        context: Optional[Dict[str, Any]] = None
+        context: Optional[Dict[str, Any]] = None,
+        history: Optional[List[Dict[str, Any]]] = None
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """
         Stream the agent execution, yielding updates as they happen.
@@ -318,7 +322,7 @@ Guidelines:
         try:
             # Stream the agent response
             response_content = ""
-            async for chunk in self._stream_agent_response(user_message):
+            async for chunk in self._stream_agent_response(user_message, history):
                 response_content += chunk
                 yield {
                     "type": "token",
@@ -362,10 +366,14 @@ Guidelines:
                 "message": str(e)
             }
     
-    async def _stream_agent_response(self, user_message: str) -> AsyncGenerator[str, None]:
+    async def _stream_agent_response(
+        self, 
+        user_message: str,
+        history: Optional[List[Dict[str, Any]]] = None
+    ) -> AsyncGenerator[str, None]:
         """Stream the agent's response tokens"""
         # Use Agno's streaming capability
-        response_stream = self.agent.run(user_message, stream=True)
+        response_stream = self.agent.run(user_message, stream=True, history=history)
         for chunk in response_stream:
             if hasattr(chunk, 'content') and chunk.content:
                 yield chunk.content

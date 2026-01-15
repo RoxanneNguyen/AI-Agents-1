@@ -22,6 +22,7 @@ const useStyles = createStyles(({ css }) => ({
     display: flex;
     flex-direction: column;
     min-width: 0;
+    overflow: hidden;
   `,
   artifactSection: css`
     width: 500px;
@@ -92,29 +93,42 @@ export const ChatPage: React.FC = () => {
       });
 
       setLoading(true);
+      
+      const { appendToken, updateMessage, addArtifact, setSessionId } = useChatStore.getState();
 
       try {
-        const response = await api.sendMessage(content, sessionId || undefined);
+        let isFirstToken = true;
+        const currentArtifacts: Artifact[] = [];
+        const currentSteps: any[] = []; // Using any for steps temporarily
 
-        // Update assistant message with response
-        const assistantMessage: Partial<Message> = {
-          content: response.message,
-          isLoading: false,
-          artifacts: response.artifacts,
-          steps: response.steps,
-        };
-
-        updateMessage(assistantMessageId, assistantMessage);
-
-        // Add artifacts to store
-        response.artifacts.forEach((artifact: Artifact) => {
-          addArtifact(artifact);
-        });
-
-        // Update session ID if new
-        if (response.session_id && response.session_id !== sessionId) {
-          setSessionId(response.session_id);
+        // Stream response
+        for await (const event of api.streamMessage(content, sessionId || undefined)) {
+          if (event.type === "token") {
+            if (isFirstToken) {
+               updateMessage(assistantMessageId, { isLoading: false });
+               isFirstToken = false;
+            }
+            appendToken(assistantMessageId, event.content);
+          } else if (event.type === "step") {
+            currentSteps.push(event.step);
+            updateMessage(assistantMessageId, { steps: [...currentSteps] });
+          } else if (event.type === "artifact") {
+            const artifact = event.artifact as Artifact;
+            currentArtifacts.push(artifact);
+            addArtifact(artifact);
+            updateMessage(assistantMessageId, { artifacts: [...currentArtifacts] });
+          } else if (event.type === "complete") {
+             if (event.session_id && event.session_id !== sessionId) {
+               setSessionId(event.session_id);
+             }
+          } else if (event.type === "error") {
+             throw new Error(event.message);
+          }
         }
+        
+        // Final update to ensure state is consistent
+        updateMessage(assistantMessageId, { isLoading: false });
+
       } catch (error: any) {
         console.error("Error sending message:", error);
 
@@ -134,10 +148,7 @@ export const ChatPage: React.FC = () => {
       sessionId,
       isLoading,
       addMessage,
-      updateMessage,
       setLoading,
-      addArtifact,
-      setSessionId,
     ]
   );
 

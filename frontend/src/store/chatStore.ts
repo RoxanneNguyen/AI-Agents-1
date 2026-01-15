@@ -39,6 +39,13 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       ),
     })),
 
+  appendToken: (id: string, token: string) =>
+    set((state) => ({
+      messages: state.messages.map((msg) =>
+        msg.id === id ? { ...msg, content: (msg.content || "") + token } : msg
+      ),
+    })),
+
   setLoading: (loading: boolean) => set({ isLoading: loading }),
 
   addArtifact: (artifact: Artifact) =>

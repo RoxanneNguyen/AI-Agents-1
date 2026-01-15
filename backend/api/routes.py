@@ -2,16 +2,19 @@
 API Routes - REST endpoints for the AI Agents Platform
 """
 
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, AsyncGenerator
 from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from datetime import datetime
 import uuid
+import json
 from loguru import logger
 
 from agents import GeneralAgent, create_general_agent, AgentResponse
 
 router = APIRouter()
+import uuid
 
 # Store active sessions
 sessions: Dict[str, Dict[str, Any]] = {}
@@ -122,6 +125,73 @@ async def chat(message: ChatMessage) -> ChatResponse:
     except Exception as e:
         logger.error(f"❌ Chat error: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/chat/stream")
+async def chat_stream(message: ChatMessage) -> StreamingResponse:
+    """
+    Stream a response from the AI agent.
+    """
+    session_id = message.session_id or str(uuid.uuid4())
+    
+    logger.info(f"💬 Chat stream request - Session: {session_id}")
+    
+    # Initialize session if new
+    if session_id not in sessions:
+        sessions[session_id] = {
+            "id": session_id,
+            "created_at": datetime.now().isoformat(),
+            "messages": [],
+            "artifacts": []
+        }
+    
+    # Add user message to history
+    sessions[session_id]["messages"].append({
+        "role": "user",
+        "content": message.content,
+        "timestamp": datetime.now().isoformat()
+    })
+    
+    # Create a new agent instance for this request to ensure fresh state
+    # We limit history to last 10 messages to manage context window
+    current_agent = create_general_agent()
+    # Filter out empty content or invalid messages if any
+    history = [m for m in sessions[session_id]["messages"] if m.get("content")]
+    history = history[-10:] if len(history) > 0 else []
+    
+    async def event_generator() -> AsyncGenerator[str, None]:
+        try:
+            full_response = ""
+            async for event in current_agent.stream_execute(
+                user_message=message.content,
+                session_id=session_id,
+                context=message.context,
+                history=history
+            ):
+                if event["type"] == "token":
+                    full_response += event["content"]
+                
+                # Format as Server-Sent Event (SSE)
+                yield f"data: {json.dumps(event)}\n\n"
+            
+            # Store complete assistant message
+            sessions[session_id]["messages"].append({
+                "role": "assistant",
+                "content": full_response,
+                "timestamp": datetime.now().isoformat()
+            })
+            
+            if current_agent.artifacts:
+                 for artifact in current_agent.artifacts:
+                    sessions[session_id]["artifacts"].append(artifact.to_dict())
+            
+            sessions[session_id]["last_activity"] = datetime.now().isoformat()
+            
+        except Exception as e:
+            logger.error(f"Stream error: {e}")
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
 @router.get("/sessions")

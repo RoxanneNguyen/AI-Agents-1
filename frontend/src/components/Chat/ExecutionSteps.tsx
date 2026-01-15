@@ -71,6 +71,7 @@ const useStyles = createStyles(({ css, token }) => ({
 
 interface ExecutionStepsProps {
   steps: ExecutionStep[];
+  isLoading?: boolean;
 }
 
 const getStepIcon = (type: string) => {
@@ -107,10 +108,17 @@ const getStepColor = (type: string) => {
   }
 };
 
-export const ExecutionSteps: React.FC<ExecutionStepsProps> = ({ steps }) => {
+export const ExecutionSteps: React.FC<ExecutionStepsProps> = ({ steps, isLoading }) => {
   const { styles } = useStyles();
   // Expanded by default only if running or error, otherwise collapsed
-  const [expanded, setExpanded] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState<string[]>(isLoading ? ["steps"] : []);
+
+  // Update expanded state when loading changes
+  React.useEffect(() => {
+    if (isLoading) {
+       setExpanded(["steps"]);
+    }
+  }, [isLoading]);
 
   // Filter out final answer
   const displaySteps = steps.filter(
@@ -120,11 +128,11 @@ export const ExecutionSteps: React.FC<ExecutionStepsProps> = ({ steps }) => {
   if (displaySteps.length === 0) return null;
 
   const currentStep = displaySteps[displaySteps.length - 1];
-  const isRunning = displaySteps.some(s => !s.duration_ms && s.type !== "error");
+  const isRunning = isLoading && displaySteps.some(s => !s.duration_ms && s.type !== "error");
   
   // Minimal status text
   const getStatusText = () => {
-    if (!currentStep) return "Ready";
+    if (!isRunning) return "Process Completed";
     if (currentStep.type === "error") return "Error encountered";
     if (currentStep.type === "thought") return "Planning...";
     if (currentStep.type === "action") return `Executing: ${currentStep.tool_name || "Action"}`;
@@ -170,9 +178,8 @@ export const ExecutionSteps: React.FC<ExecutionStepsProps> = ({ steps }) => {
                       </div>
                       {/* Only show content if absolutely necessary or debugging */}
                       {/* Minimal UI: hide content by default or show shortened */}
-                      <div className={styles.stepContent} style={{ maxHeight: '60px' }}>
-                        {step.content.slice(0, 100)}
-                        {step.content.length > 100 && "..."}
+                      <div className={styles.stepContent}>
+                        {step.content}
                       </div>
                     </div>
                   ),
